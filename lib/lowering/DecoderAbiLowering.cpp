@@ -25,8 +25,9 @@ llvm::Value *load(llvm::IRBuilder<> &b, const Target &target, unsigned offset) {
   return b.CreateLoad(b.getInt32Ty(), reg(b, target, offset), true);
 }
 void lowerDecoderABI(llvm::Module &module, const Target &target) {
-  for (const auto *name : {"reset_decoder_ui64", "enqueue_syndromes_ui64", "get_corrections_ui64",
-                           "decoder_ready_ui64"}) {
+  for (const auto *name :
+       {"reset_decoder_ui64", "enqueue_syndromes_ui64", "get_corrections_ui64",
+        "decoder_ready_ui64", "submit_measurements_ui64", "query_observable_ui64"}) {
     auto *fn = module.getFunction(name);
     if (!fn || fn->use_empty())
       continue;
@@ -35,8 +36,12 @@ void lowerDecoderABI(llvm::Module &module, const Target &target) {
     if (!fn->isDeclaration())
       fail("decoder interface must be an external declaration");
     const bool readyQuery = llvm::StringRef(name) == "decoder_ready_ui64";
-    const bool enqueue = llvm::StringRef(name).starts_with("enqueue");
+    const bool packet = llvm::StringRef(name) == "submit_measurements_ui64";
+    const bool query = llvm::StringRef(name) == "query_observable_ui64";
+    const bool enqueue = packet || llvm::StringRef(name) == "enqueue_syndromes_ui64";
     const bool reset = llvm::StringRef(name).starts_with("reset");
+    if (!reset && target.externalDecoder != (packet || query))
+      fail("decoder call incompatible with target.decoding.external");
     fn->setAttributes(llvm::AttributeList{});
     auto &c = module.getContext();
     llvm::IRBuilder<> b(llvm::BasicBlock::Create(c, "entry", fn));
@@ -44,7 +49,7 @@ void lowerDecoderABI(llvm::Module &module, const Target &target) {
     auto *bad = llvm::BasicBlock::Create(c, "invalid", fn);
     auto *body = llvm::BasicBlock::Create(c, "body", fn);
     llvm::Value *valid = b.CreateICmpULE(fn->getArg(0), b.getInt64(UINT32_MAX));
-    if (!reset && !readyQuery) {
+    if (!reset && !readyQuery && !query) {
       valid = b.CreateAnd(valid, b.CreateICmpUGE(fn->getArg(1), b.getInt64(1)));
       valid = b.CreateAnd(valid, b.CreateICmpULE(fn->getArg(1), b.getInt64(64)));
       valid = b.CreateAnd(valid, b.CreateICmpULE(fn->getArg(enqueue ? 3 : 2),
@@ -56,7 +61,12 @@ void lowerDecoderABI(llvm::Module &module, const Target &target) {
     b.CreateUnreachable();
     b.SetInsertPoint(body);
     store(b, target, contract::decoder::Select, fn->getArg(0));
-    if (!enqueue && !reset && !readyQuery) {
+    if (packet || query) {
+      auto *instance = fn->getArg(packet ? 4 : 2);
+      store(b, target, registers::ResultLow, instance);
+      store(b, target, registers::ResultHigh, b.CreateLShr(instance, 32));
+    }
+    if (!enqueue && !reset && !readyQuery && !query) {
       auto *widthChecked = llvm::BasicBlock::Create(c, "width_checked", fn);
       b.CreateCondBr(
           b.CreateICmpEQ(b.CreateZExt(load(b, target, contract::decoder::Count), b.getInt64Ty()),
@@ -81,6 +91,12 @@ void lowerDecoderABI(llvm::Module &module, const Target &target) {
     } else {
       if (reset)
         store(b, target, contract::decoder::Command, b.getInt32(registers::Reset));
+      if (query) {
+        // Command 4 extends the 0.2.0 register layout without expanding the MMIO range.
+        constexpr unsigned Query = 4;
+        store(b, target, registers::Tag, fn->getArg(1));
+        store(b, target, registers::Command, b.getInt32(Query));
+      }
       auto *poll = llvm::BasicBlock::Create(c, "poll", fn);
       auto *done = llvm::BasicBlock::Create(c, "done", fn);
       b.CreateBr(poll);
@@ -94,7 +110,11 @@ void lowerDecoderABI(llvm::Module &module, const Target &target) {
       b.SetInsertPoint(done);
       if (reset)
         b.CreateRetVoid();
-      else {
+      else if (query) {
+        auto *flip = b.CreateTrunc(load(b, target, registers::ResultLow), b.getInt1Ty());
+        store(b, target, registers::Command, b.getInt32(registers::Consume));
+        b.CreateRet(flip);
+      } else {
         auto *lo = b.CreateZExt(load(b, target, contract::decoder::ResultLow), b.getInt64Ty());
         auto *hi = b.CreateShl(
             b.CreateZExt(load(b, target, contract::decoder::ResultHigh), b.getInt64Ty()), 32);

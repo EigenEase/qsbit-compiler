@@ -14,7 +14,7 @@ struct Mapping {
 };
 struct Target {
   std::uint32_t blockCycles = 1000, decoderBase = 0x40000000;
-  bool hasDecoder = false;
+  bool hasDecoder = false, externalDecoder = false;
   std::string name;
   std::uint32_t qubits = 0, ports = 0;
   std::uint32_t start = 10000, cpuPeriod = 5, tcuPeriod = 20;

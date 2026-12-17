@@ -103,6 +103,71 @@ Program readAdaptive(std::unique_ptr<AdaptiveIR> owned) {
   return program;
 }
 
+// Record demand sites and the control or output uses reached through classical SSA.
+static std::vector<DecoderSite> decoderSites(const llvm::Function &entry) {
+  using Location = std::pair<BlockId, std::uint32_t>;
+  std::map<const llvm::BasicBlock *, BlockId> blocks;
+  std::map<const llvm::Instruction *, Location> locations;
+  std::vector<const llvm::CallInst *> calls;
+  std::uint32_t next = 0;
+  for (const auto &block : entry) {
+    BlockId id{next++};
+    blocks.emplace(&block, id);
+    std::uint32_t ordinal = 0;
+    for (const auto &op : block) {
+      locations.emplace(&op, Location{id, ordinal++});
+      if (const auto *call = llvm::dyn_cast<llvm::CallInst>(&op)) {
+        auto name = call->getCalledFunction()->getName();
+        if (name == "submit_measurements_ui64" || name == "query_observable_ui64")
+          calls.push_back(call);
+      }
+    }
+  }
+  std::vector<DecoderSite> sites;
+  for (const auto *call : calls) {
+    const auto id = [&](unsigned index) {
+      return static_cast<std::uint32_t>(
+          llvm::cast<llvm::ConstantInt>(call->getArgOperand(index))->getZExtValue());
+    };
+    const auto [block, ordinal] = locations.at(call);
+    auto &site = sites.emplace_back(DecoderSite{block, ordinal, id(0), {}, {}, {}});
+    if (call->getType()->isVoidTy()) {
+      site.packet = id(3);
+      continue;
+    }
+    site.observable = id(1);
+    std::vector<const llvm::Instruction *> work{call};
+    std::set<const llvm::Instruction *> seen{call};
+    while (!work.empty()) {
+      const auto *value = work.back();
+      work.pop_back();
+      for (const auto *user : value->users()) {
+        const auto *op = llvm::cast<llvm::Instruction>(user);
+        if (!seen.insert(op).second)
+          continue;
+        const auto [owner, index] = locations.at(op);
+        if (const auto *branch = llvm::dyn_cast<llvm::BranchInst>(op)) {
+          site.consumers.push_back(
+              {owner,
+               index,
+               "branch",
+               {blocks.at(branch->getSuccessor(0)), blocks.at(branch->getSuccessor(1))}});
+        } else if (const auto *sink = llvm::dyn_cast<llvm::CallInst>(op)) {
+          site.consumers.push_back({owner, index, sink->getCalledFunction()->getName().str(), {}});
+        } else if (llvm::isa<llvm::ReturnInst>(op)) {
+          site.consumers.push_back({owner, index, "return", {}});
+        } else {
+          work.push_back(op);
+        }
+      }
+    }
+    std::sort(site.consumers.begin(), site.consumers.end(), [](const auto &a, const auto &b) {
+      return Location{a.block, a.instruction} < Location{b.block, b.instruction};
+    });
+  }
+  return sites;
+}
+
 void prepareAdaptive(Program &program) {
   auto &body = std::get<AdaptiveProgram>(program.body);
   auto &module = body.ir->code->module;
@@ -208,6 +273,7 @@ void prepareAdaptive(Program &program) {
             fail("read of an unmeasured result");
       }
   }
+  body.decoderSites = decoderSites(*entry);
   body.blocks.clear();
   body.ir->blocks.clear();
   body.ir->operations.clear();

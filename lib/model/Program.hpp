@@ -43,10 +43,23 @@ struct BlockOperations {
   BlockId id;
   std::vector<BlockOperation> operations;
 };
+struct DecoderConsumer {
+  BlockId block;
+  std::uint32_t instruction;
+  std::string kind;
+  std::vector<BlockId> successors;
+};
+struct DecoderSite {
+  BlockId block;
+  std::uint32_t instruction, decoder;
+  std::optional<std::uint32_t> observable, packet;
+  std::vector<DecoderConsumer> consumers;
+};
 struct AdaptiveIR;
 struct AdaptiveProgram {
   std::unique_ptr<AdaptiveIR, void (*)(AdaptiveIR *)> ir{nullptr, nullptr};
   std::vector<BlockOperations> blocks;
+  std::vector<DecoderSite> decoderSites;
 };
 struct Program {
   std::string entry;

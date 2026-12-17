@@ -4,6 +4,7 @@
 #include "lowering/InstructionBuilder.hpp"
 #include "model/Program.hpp"
 #include "qir/AdaptiveIR.hpp"
+#include "qir/AdaptiveValidation.hpp"
 #include "schedule/ScheduledProgram.hpp"
 #include "target/TargetModel.hpp"
 #include <algorithm>
@@ -122,8 +123,7 @@ std::unique_ptr<OwnedModule> lowerAdaptive(Program &program, const Target &targe
         call->eraseFromParent();
       } else if (name == "__quantum__rt__initialize") {
         call->eraseFromParent();
-      } else if (name != "reset_decoder_ui64" && name != "enqueue_syndromes_ui64" &&
-                 name != "get_corrections_ui64" && name != "decoder_ready_ui64") {
+      } else if (!isDecoderCall(name)) {
         fail("unsupported call: " + name.str());
       } else {
         call->setAttributes(llvm::AttributeList{});

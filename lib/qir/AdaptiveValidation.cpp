@@ -11,7 +11,8 @@
 namespace qsbit {
 bool isDecoderCall(llvm::StringRef name) {
   return name == "reset_decoder_ui64" || name == "enqueue_syndromes_ui64" ||
-         name == "get_corrections_ui64" || name == "decoder_ready_ui64";
+         name == "get_corrections_ui64" || name == "decoder_ready_ui64" ||
+         name == "submit_measurements_ui64" || name == "query_observable_ui64";
 }
 void validateAdaptiveCall(const llvm::CallInst &call, std::uint32_t qubits, std::uint32_t results) {
   const auto fail = [](const std::string &message) {
@@ -54,15 +55,25 @@ void validateAdaptiveCall(const llvm::CallInst &call, std::uint32_t qubits, std:
     const bool enqueue = name == "enqueue_syndromes_ui64";
     const bool reset = name == "reset_decoder_ui64";
     const bool ready = name == "decoder_ready_ui64";
-    signature(enqueue            ? 4
+    const bool submit = name == "submit_measurements_ui64";
+    const bool query = name == "query_observable_ui64";
+    signature(submit             ? 5
+              : enqueue          ? 4
               : (reset || ready) ? 1
                                  : 3,
-              ready              ? call.getType()->isIntegerTy(1)
-              : enqueue || reset ? call.getType()->isVoidTy()
-                                 : call.getType()->isIntegerTy(64));
+              (ready || query)             ? call.getType()->isIntegerTy(1)
+              : submit || enqueue || reset ? call.getType()->isVoidTy()
+                                           : call.getType()->isIntegerTy(64));
     for (const auto &argument : call.args())
       if (!argument->getType()->isIntegerTy(64))
         fail("decoder arguments must be i64");
+    if (submit || query) {
+      for (const auto index : {0U, submit ? 3U : 1U}) {
+        auto *value = llvm::dyn_cast<llvm::ConstantInt>(call.getArgOperand(index));
+        if (!value || value->getValue().ugt(UINT32_MAX))
+          fail("decoder, packet and observable IDs must be constant uint32 values");
+      }
+    }
   } else {
     fail("unsupported call: " + name.str());
   }

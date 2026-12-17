@@ -106,6 +106,42 @@ pipeline has not been validated against this compiler.
 For transport parameters and window semantics, see the
 [simulator decoder contract](https://github.com/qsbit-org/qsbit-sim/blob/main/docs/decoding.md).
 
+### External decoding systems
+
+For a target with `decoding.external`, use these declarations and the shared
+`reset_decoder_ui64` call.
+
+```llvm
+declare void @submit_measurements_ui64(i64 %decoder, i64 %count, i64 %bits, i64 %packet, i64 %instance)
+declare i1 @query_observable_ui64(i64 %decoder, i64 %observable, i64 %instance)
+```
+
+Submit sends the low 1–64 bits in measurement order, least significant bit
+first. Query waits for one flip prediction and consumes that response. XOR
+the prediction with the raw observable parity to control a branch. The external
+system can process packets before a query. A query can complete while other
+observables are still being decoded.
+
+Use constant unsigned 32-bit decoder, packet and observable IDs. The unsigned
+64-bit instance can be computed at runtime. Give each loop iteration or retry
+its own instance and use that value for both submissions and queries.
+
+Set `decoding.mmio_base` and provide `decoding.external.factory` and
+`decoding.external.decoders` in the target. Each decoder requires a unique
+`id` and an `observables` array of objects with distinct IDs. Include physical
+measurement mappings, detector definitions and any other information needed
+by the external simulator in these objects or in `external.options`.
+
+The compiler writes the same `decoding.external.sites` array to the manifest
+and run file. Each site specifies the decoder ID and the zero-based block
+and instruction indices in the prepared adaptive entry function. A submission
+includes its packet tag. A query includes the observable ID and a list of
+consumers reached through classical SSA values, including XOR, select and
+phi nodes. Each consumer identifies a call, return or conditional branch.
+Branch successors are ordered true then false. This analysis records potential
+data dependencies. Runtime measurements determine the actual path and timing.
+The program generator supplies the physical definition of each observable.
+
 ## Artifacts
 
 The executable ABI is `qsbit-adaptive-v1`. RAM occupies the first 1 MiB,
