@@ -44,9 +44,9 @@ uv tool update-shell
 
 Reopen your shell if its configuration changed. This installs `qsbit-run`;
 CMake installs `qsbitc`. The runner requires an installed
-[qsbit-sim](https://github.com/qsbit-org/qsbit-sim#build) on PATH, or an executable
+[qsbit-sim](https://github.com/EigenEase/qsbit-sim#build) on PATH, or an executable
 selected with `--sim PATH`. Numerical backends require the simulator's Python
-bridge and [backend dependencies](https://github.com/qsbit-org/qsbit-sim/blob/main/docs/backends.md).
+bridge and [backend dependencies](https://github.com/EigenEase/qsbit-sim/blob/main/docs/backends.md).
 
 Return to the [Bell example](../README.md#compile) or run the
 [compiler tests](testing.md).

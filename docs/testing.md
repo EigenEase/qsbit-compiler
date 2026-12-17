@@ -26,7 +26,7 @@ List registered tests with `ctest --test-dir build-clang -N`.
 ## Simulator integration
 
 Install `qsbit-sim` on PATH. For numerical tests, enable its Python bridge and
-prepare the [Aer and QEC dependencies](https://github.com/qsbit-org/qsbit-sim/blob/main/docs/backends.md).
+prepare the [Aer and QEC dependencies](https://github.com/EigenEase/qsbit-sim/blob/main/docs/backends.md).
 Select that environment's interpreter for CTest:
 
 ```sh
@@ -73,7 +73,9 @@ CTest, checks formatting and runs clang-tidy.
 The [cross-project workflow](../.github/workflows/integration.yml) builds this
 compiler with qsbit-sim main and the Bloq QIR exporter. It runs the integration
 tests, installed commands, and the simulator's surface-code and Bloq examples.
-The workflow records the revisions it tests.
+It also runs the simulator's [observable query test](https://github.com/EigenEase/qsbit-sim/blob/main/tests/observable_query.py)
+with the installed executables to check branch dependencies, response timing
+and missing decoder factories. The workflow records the revisions it tests.
 
 The [2026-09-20 validation record](validation.md) preserves an earlier environment
 and its results.

@@ -1,10 +1,10 @@
 # QSBIT compiler
 
-[![CI](https://github.com/qsbit-org/qsbit-compiler/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/qsbit-org/qsbit-compiler/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/qsbit-org/qsbit-compiler)](LICENSE)
+[![CI](https://github.com/EigenEase/qsbit-compiler/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/EigenEase/qsbit-compiler/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/EigenEase/qsbit-compiler)](LICENSE)
 
 qsbit-compiler compiles QIR programs into RV32I executables for
-[qsbit-sim](https://github.com/qsbit-org/qsbit-sim). It validates input, maps
+[qsbit-sim](https://github.com/EigenEase/qsbit-sim). It validates input, maps
 quantum operations to the target, schedules them, and generates code using LLVM 21.
 
 [Supported QIR](docs/contracts.md#base-profile-input) ·
@@ -30,7 +30,7 @@ uv tool update-shell
 ```
 
 Reopen your shell if its configuration changed. Install
-[qsbit-sim](https://github.com/qsbit-org/qsbit-sim#build) on PATH before running
+[qsbit-sim](https://github.com/EigenEase/qsbit-sim#build) on PATH before running
 compiled programs.
 
 ## Compile
@@ -55,7 +55,7 @@ results to `out/runs/results.json`, with a trace and summary for each shot.
 Use `--sim PATH` to select a different simulator executable.
 
 For quantum-state evolution, configure the simulator's
-[Aer backend](https://github.com/qsbit-org/qsbit-sim/blob/main/docs/backends.md), then run:
+[Aer backend](https://github.com/EigenEase/qsbit-sim/blob/main/docs/backends.md), then run:
 
 ```sh
 qsbit-run out/bell.elf --backend aer --shots 16

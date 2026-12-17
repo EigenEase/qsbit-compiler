@@ -3,7 +3,7 @@
 Install `qsbitc` and `qsbit-run` using the [build instructions](../../README.md#build).
 Run these commands from the compiler repository root. Install qsbit-sim with
 Python support and install its `qec` extra as described in the
-[simulator example](https://github.com/qsbit-org/qsbit-sim/tree/main/examples/qec).
+[simulator example](https://github.com/EigenEase/qsbit-sim/tree/main/examples/qec).
 
 ## Reuse a measurement result in a loop
 

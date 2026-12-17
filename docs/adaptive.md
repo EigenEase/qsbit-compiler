@@ -104,7 +104,7 @@ examples supply these declarations directly. CUDA-Q's complete QEC export
 pipeline has not been validated against this compiler.
 
 For transport parameters and window semantics, see the
-[simulator decoder contract](https://github.com/qsbit-org/qsbit-sim/blob/main/docs/decoding.md).
+[simulator decoder contract](https://github.com/EigenEase/qsbit-sim/blob/main/docs/decoding.md).
 
 ### External decoding systems
 
